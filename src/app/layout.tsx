@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { WoolyProvider } from "@/components/wooly/wooly-provider";
 import { headers } from "next/headers";
 import "./globals.css";
+import "./website-theme.css";
+import { websiteThemePrepaint } from "./website-theme-preference";
+import { WebsiteThemeToggle } from "@/components/website-theme-toggle";
 import { PwaRegister } from "@/components/pwa-register";
 import { WebsiteWebVitals } from "@/components/website-web-vitals";
 import { isDesktopRuntime } from "@/lib/desktop/runtime";
@@ -55,7 +58,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#8b5cf6",
+  themeColor: isDesktopRuntime() ? "#8b5cf6" : undefined,
   width: "device-width",
   initialScale: 1,
 };
@@ -68,18 +71,27 @@ export default async function RootLayout({
   // A per-request CSP nonce is injected by Proxy. Reading headers opts the
   // private application shell into dynamic rendering so Next can attach it to
   // framework scripts instead of requiring unsafe-inline.
-  await headers();
+  const requestHeaders = await headers();
+  const isWebsite = !isDesktopRuntime();
 
   return (
     <html
       lang="en"
       className="h-full antialiased"
+      data-website={isWebsite ? "" : undefined}
+      suppressHydrationWarning={isWebsite}
     >
+      {isWebsite && (
+        <head>
+          <script nonce={requestHeaders.get("x-nonce") ?? undefined} dangerouslySetInnerHTML={{ __html: websiteThemePrepaint }} />
+        </head>
+      )}
       <body className="min-h-full bg-[#0d0d10] text-white">
         <PwaRegister enabled={!isDesktopRuntime()} />
         {process.env.NEXT_PUBLIC_MEASURE_WEB_VITALS === "1" && <WebsiteWebVitals />}
         <WoolyProvider enabled={process.env.WOOLY_TUTORIAL_ENABLED === "1" && !isDesktopRuntime()}>
           {children}
+          {isWebsite && <WebsiteThemeToggle placement="public" />}
         </WoolyProvider>
       </body>
     </html>
