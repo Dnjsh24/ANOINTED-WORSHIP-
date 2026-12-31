@@ -413,7 +413,7 @@ export default function StageModeClient({
   if (!currentSong) return null;
 
   return (
-    <div data-wooly-target="stage-chart" className={cn("fixed inset-0 h-[100dvh] bg-black text-white flex flex-col font-sans overflow-hidden transition-shadow duration-300 z-50", metronomePlaying && currentBeat === 1 ? "shadow-[inset_0_0_100px_rgba(255,255,255,0.1)]" : "")}>
+    <div data-wooly-target="stage-chart" data-website-reader="" className={cn("fixed inset-0 h-[100dvh] bg-black text-white flex flex-col font-sans overflow-hidden transition-shadow duration-300 z-50", metronomePlaying && currentBeat === 1 ? "shadow-[inset_0_0_100px_rgba(255,255,255,0.1)]" : "")}>
       
       {/* Top Bar - Tools */}
       <div data-wooly-target="stage-controls" className="flex flex-wrap items-center justify-between px-2 md:px-6 py-3 md:py-4 bg-zinc-950 border-b border-white/10 shrink-0 max-h-[40dvh] overflow-y-auto gap-3 md:gap-4">

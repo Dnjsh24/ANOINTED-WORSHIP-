@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { AppShellActions } from "@/components/app-shell-actions";
+import { WebsiteThemeToggle } from "@/components/website-theme-toggle";
 import { NavigationPending } from "@/components/navigation-pending";
 import { MemberUsageTracker } from "@/components/member-usage-tracker";
 import { BrandLogo } from "@/components/brand-logo";
@@ -89,6 +90,7 @@ export async function AppShell({
             ))}
           </nav>
           <div className="flex items-center gap-3">
+            {!isDesktopRuntime() && <WebsiteThemeToggle placement="shell" />}
             <AppShellActions
               userId={context.userId}
               teamId={context.teamId}

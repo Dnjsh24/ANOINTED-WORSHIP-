@@ -25,7 +25,7 @@ export function ChordDiagrams({
   if (uniqueChords.length === 0) return null;
 
   return (
-    <div className="mt-6">
+    <div className="mt-6" data-chord-diagrams="">
       <h3 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-4">
         {instrument} Chord Diagrams ({uniqueChords.length})
       </h3>
@@ -73,19 +73,24 @@ function ChordCard({ chord, instrument, showNumbers, selectedKey }: ChordCardPro
       </div>
 
       {instrument === "guitar" && guitarShapes.length > 1 && (
-        <div className="absolute bottom-2 left-0 right-0 flex justify-center items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div data-chord-variations="" className="absolute bottom-2 left-0 right-0 flex justify-center items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
           <button 
+            type="button"
+            aria-label={`Previous ${chord} variation`}
             onClick={() => setVariationIndex((i) => (i - 1 + guitarShapes.length) % guitarShapes.length)}
             className="w-5 h-5 flex items-center justify-center rounded-full bg-zinc-800 hover:bg-violet-600 text-white text-xs"
           >
             ←
           </button>
-          <div className="flex gap-1">
+          <div className="flex gap-1" aria-hidden="true">
             {guitarShapes.map((_, i) => (
-              <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === variationIndex ? 'bg-violet-400' : 'bg-zinc-600'}`} />
+              <div key={i} data-chord-variation={i === variationIndex ? "current" : ""} className={`w-1.5 h-1.5 rounded-full ${i === variationIndex ? 'bg-violet-400' : 'bg-zinc-600'}`} />
             ))}
           </div>
-          <button 
+          <span className="sr-only" role="status">Variation {variationIndex + 1} of {guitarShapes.length}</span>
+          <button
+            type="button"
+            aria-label={`Next ${chord} variation`}
             onClick={() => setVariationIndex((i) => (i + 1) % guitarShapes.length)}
             className="w-5 h-5 flex items-center justify-center rounded-full bg-zinc-800 hover:bg-violet-600 text-white text-xs"
           >

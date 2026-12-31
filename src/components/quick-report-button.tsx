@@ -127,6 +127,7 @@ export function QuickReportButton() {
                     return (
                       <label
                         key={option.value}
+                        data-website-report-type=""
                         className={cn(
                           "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-bold transition",
                           isActive
