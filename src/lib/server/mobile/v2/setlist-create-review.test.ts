@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import type { Database } from '@/lib/supabase/database.types';
 import { id, setlistCreateCommand, setlistSaveCommand } from '@/lib/mobile/v2/setlist-command-test-fixture';
 import { setlistReceiptIdentity as identity, setlistApplied } from '@/lib/mobile/v2/setlist-result-test-fixture';
+import { setlistConflictValues } from '@/lib/mobile/v2/setlist-results';
 import { readMobileSetlistCreateReview } from './setlist-create-review';
 
 const command = setlistCreateCommand();
@@ -34,6 +35,25 @@ it('refuses non-create and foreign related records before calling the RPC', asyn
   foreign.linkedEventBase.team_id = id(999); foreign.value = { ...foreign.value, form: { ...foreign.value.form, eventId: foreign.linkedEventBase.id } };
   await expect(readMobileSetlistCreateReview({ client: database, identity, request: { ...request, command: foreign } })).rejects.toMatchObject({ status: 400 });
   expect(calls).toEqual([]);
+});
+it('projects additive template row columns in stored create-conflict receipts while keeping envelopes strict', async () => {
+  const templateBase = { id: id(50), team_id: identity.teamId, name: 'Sunday', description: null,
+    slots: [{ label: 'Opener', tag: 'Praise' }], created_by: identity.userId, created_at: '2026-10-18T00:00:00Z' };
+  const templateCommand = { ...setlistCreateCommand(), template: { base: templateBase, placeholders: [{ slotId: id(60), songId: id(61) }] } };
+  const templateRequest = { version: 2 as const, requestId: id(301), command: templateCommand };
+  const conflictReceipt = {
+    commandId: templateCommand.commandId, setlistId: templateCommand.setlistId, type: templateCommand.type,
+    payloadHash: 'a'.repeat(64), status: 'conflict' as const, ...setlistConflictValues(templateCommand),
+    remote: { snapshot: null, template: templateBase, deleteReview: null },
+  };
+  const expectedReview = { version: 2, requestId: templateRequest.requestId, identity, receipt: conflictReceipt, targetAbsent: true, checkedAt: '2026-10-19T00:00:00Z' };
+  const rawReview = {
+    ...expectedReview,
+    receipt: { ...conflictReceipt, remote: { ...conflictReceipt.remote, template: { ...templateBase, extra_template_column: 'db-only' } } },
+  };
+  await expect(readMobileSetlistCreateReview({ client: client(rawReview).database, identity, request: templateRequest })).resolves.toEqual(expectedReview);
+  await expect(readMobileSetlistCreateReview({ client: client({ ...rawReview, unexpected: true }).database, identity, request: templateRequest })).rejects.toMatchObject({ status: 503, code: 'unavailable' });
+  await expect(readMobileSetlistCreateReview({ client: client({ ...rawReview, receipt: { ...rawReview.receipt, unexpected: true } }).database, identity, request: templateRequest })).rejects.toMatchObject({ status: 503, code: 'unavailable' });
 });
 it('refuses substituted identities, request IDs, receipt IDs, applied receipts and incomplete checks', async () => {
   for (const data of [null, { ...review, identity: { ...identity, userId: id(99) } }, { ...review, requestId: id(99) },

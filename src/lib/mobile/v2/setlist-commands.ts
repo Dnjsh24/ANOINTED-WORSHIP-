@@ -105,6 +105,13 @@ export function assertMobileSetlistCommandScope(input: MobileSetlistCommand, tea
   return command;
 }
 
+function trimAsciiSpaces(value: string) {
+  let start = 0; let end = value.length;
+  while (start < end && value.charCodeAt(start) === 32) start++;
+  while (end > start && value.charCodeAt(end - 1) === 32) end--;
+  return value.slice(start, end);
+}
+
 /** Same detail builder as website actions. A setlist save never edits or creates a Timeline event. */
 export function prepareMobileSetlistSave(input: MobileSetlistSaveCommand) {
   const command = mobileSetlistCommandSchema.parse(input);
@@ -115,7 +122,8 @@ export function prepareMobileSetlistSave(input: MobileSetlistSaveCommand) {
     details: { ...buildSetlistDetails(form, normalizeSetlistServiceTimes(form.eventType, form.serviceType)), update_event: false as const },
     eventId: command.mode === 'update' ? command.baseValue!.record.event_id : command.linkedEventBase?.id ?? null,
     slots: command.value.slots.map(slot => ({ ...slot,
-      assignedKey: baseSlots.get(slot.sourceSlotId ?? '')?.assigned_key === slot.assignedKey ? slot.assignedKey : slot.assignedKey.trim(),
+      // PostgreSQL trim(text) strips only ASCII spaces. Keep the submitted command intact for replay.
+      assignedKey: baseSlots.get(slot.sourceSlotId ?? '')?.assigned_key === slot.assignedKey ? slot.assignedKey : trimAsciiSpaces(slot.assignedKey),
     })),
     template: command.template,
   };
