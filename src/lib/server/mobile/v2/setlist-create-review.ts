@@ -3,13 +3,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database, Json } from '@/lib/supabase/database.types';
 import { assertMobileSetlistCommandScope } from '@/lib/mobile/v2/setlist-commands';
-import { assertMobileSetlistCreateReview, mobileSetlistCreateReviewRequestSchema, type MobileSetlistCreateReviewRequest } from '@/lib/mobile/v2/setlist-create-review';
+import { assertMobileSetlistCreateReview, mobileSetlistCreateReviewRequestSchema, mobileSetlistCreateReviewResponseSchema, type MobileSetlistCreateReviewRequest } from '@/lib/mobile/v2/setlist-create-review';
 import { mobileWorkflowIdentitySchema } from '@/lib/mobile/v2/workflow-commands';
 import { MobileApiError } from '../context';
+import { databaseSetlistResultSchema } from './setlist-commands';
 
 type CreateReviewDatabase = Omit<Database, 'public'> & { public: Database['public'] & { Functions: Database['public']['Functions'] & {
   mobile_read_setlist_create_review: { Args: { p_team_id: string; p_member_id: string; p_request_id: string; p_command: Json }; Returns: Json };
 } } };
+const databaseCreateReviewResponseSchema = mobileSetlistCreateReviewResponseSchema.safeExtend({
+  receipt: databaseSetlistResultSchema,
+});
 
 export async function readMobileSetlistCreateReview(input: { client: SupabaseClient<Database>;
   identity: z.infer<typeof mobileWorkflowIdentitySchema>; request: MobileSetlistCreateReviewRequest }) {
@@ -30,6 +34,6 @@ export async function readMobileSetlistCreateReview(input: { client: SupabaseCli
     if (['22023', '22P02', '23514'].includes(code)) throw new MobileApiError(400, 'validation', 'Review the original new-setlist command. Saved work is retained.');
     throw new MobileApiError(503, 'unavailable', 'New-setlist review is unavailable. Saved work is retained.');
   }
-  try { return assertMobileSetlistCreateReview(request, identity, response.data); }
+  try { return assertMobileSetlistCreateReview(request, identity, databaseCreateReviewResponseSchema.parse(response.data)); }
   catch { throw new MobileApiError(503, 'unavailable', 'New-setlist review could not be verified. Keep the original saved work.'); }
 }

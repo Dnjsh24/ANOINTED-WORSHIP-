@@ -82,6 +82,8 @@ describe('full setlist intent contract', () => {
     desired.slideSettings = { custom: ['new-layout'] }; expect(mobileSetlistCommandSchema.safeParse(command).success).toBe(true);
     desired.assignedKey = '  D  '; expect(prepareMobileSetlistSave(command).slots[0].assignedKey).toBe('D');
     expect(desired.assignedKey).toBe('  D  ');
+    desired.assignedKey = ' \u00a0G '; expect(prepareMobileSetlistSave(command).slots[0].assignedKey).toBe('\u00a0G');
+    expect(desired.assignedKey).toBe(' \u00a0G ');
   });
 
   it('rejects retained local IDs that alias the aggregate or another original slot, while allowing their own source ID', () => {

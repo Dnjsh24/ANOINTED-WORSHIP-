@@ -6,10 +6,25 @@ import { assertMobileTemplateCommandScope, mobileTemplateCommandsRequestSchema }
 import { assertMobileTemplateResult, mobileTemplateCommandsResponseSchema, mobileTemplateResultSchema } from '@/lib/mobile/v2/template-results';
 import { mobileWorkflowIdentitySchema } from '@/lib/mobile/v2/workflow-commands';
 import { MobileApiError } from '../context';
+import { databaseSetlistSnapshotSchema, databaseSetlistTemplateRowSchema } from './setlist-commands';
 
 type TemplateDatabase = Omit<Database, 'public'> & { public: Database['public'] & { Functions: Database['public']['Functions'] & {
   mobile_apply_template_commands: { Args: { p_team_id: string; p_member_id: string; p_commands: Json }; Returns: Json };
 } } };
+const [applied, conflict, rejected, blocked] = mobileTemplateResultSchema.options;
+const [created, deleted] = applied.shape.outcome.options;
+const databaseTemplateResultSchema = z.discriminatedUnion('status', [
+  applied.safeExtend({ outcome: z.discriminatedUnion('kind', [
+    created.safeExtend({ template: databaseSetlistTemplateRowSchema }),
+    deleted,
+  ]) }),
+  conflict.safeExtend({ remote: conflict.shape.remote.safeExtend({
+    source: databaseSetlistSnapshotSchema.nullable(),
+    template: databaseSetlistTemplateRowSchema.nullable(),
+  }) }),
+  rejected,
+  blocked,
+]);
 export async function applyMobileTemplateCommands(input: { client: SupabaseClient<Database>; identity: z.infer<typeof mobileWorkflowIdentitySchema>; request: z.infer<typeof mobileTemplateCommandsRequestSchema> }) {
   const request = mobileTemplateCommandsRequestSchema.parse(input.request);
   const identity = mobileWorkflowIdentitySchema.parse({ userId: input.identity.userId, teamId: input.identity.teamId, memberId: input.identity.memberId });
@@ -25,7 +40,7 @@ export async function applyMobileTemplateCommands(input: { client: SupabaseClien
     if (['22023', '22P02', '23514', '22003', '22007', '22008'].includes(code)) throw new MobileApiError(400, 'validation', 'Review this template change. Saved work is retained.');
     throw new MobileApiError(503, 'unavailable', 'Template synchronization is unavailable. Saved work is retained.');
   }
-  const parsed = z.array(mobileTemplateResultSchema).length(request.commands.length).safeParse(response.data);
+  const parsed = z.array(databaseTemplateResultSchema).length(request.commands.length).safeParse(response.data);
   const unverified = () => new MobileApiError(503, 'unavailable', 'Template confirmation could not be verified. Retry the same command IDs.');
   if (!parsed.success) throw unverified();
   try { parsed.data.forEach((result, index) => assertMobileTemplateResult(request.commands[index], identity, result)); }
